@@ -1,34 +1,41 @@
 # Dental lead landing page
 
-Persian, RTL, mobile-first page for implant, composite and laminate leads. Node 20+, no runtime dependencies.
+Persian, RTL, mobile-first page for implant, composite and laminate leads, with a PHP + SQLite backend and a results panel.
+Building needs Node 20+. The host needs only PHP 8.1+ with `pdo_sqlite`, `curl` and, for Excel export, `zip`.
 
 ```
-npm run dev     # preview at http://localhost:4173, gaps marked, test leads in data/preview
-npm start       # builds and serves the live page, leads in data/live/leads.jsonl
+npm run dev     # page and panel at http://localhost:4173, no SMS, test leads only
+npm run pack    # makes dist/upload, ready for the host
 npm test
 ```
 
-## Before going live
-1. Copy `.env.example` to `.env` and set up SMS. `npm start` refuses to run without it. Send yourself one real code before running ads.
-2. Photos appear live only with `consent: true` in `site.config.mjs`. Set the GTM id there too.
-3. Set `CRM_WEBHOOK_URL` (and optionally `CRM_WEBHOOK_TOKEN`) to forward every step as JSON. Failed forwards are listed in `forward-failures.jsonl`.
-4. Serve over HTTPS. Behind a reverse proxy, set `TRUST_PROXY=1`. Keep `data/` on persistent, backed-up, private storage and run a single instance.
+## Going live
+1. Fill in `backend/config.php` (made from `config.example.php`): panel login and Melipayamak `username`, `password` and `body_id`. The approved pattern needs exactly one variable, the code.
+2. Set the GTM id in `site.config.mjs`. Photos appear only with `consent: true`.
+3. Run `npm run pack` and upload both folders side by side, for example `/home/you/public_html` and `/home/you/backend`. `backend` must not be inside the web root: it holds the passwords and leads. If the web root has another name, put the contents of `public_html` there and `backend` next to it.
+4. Serve over HTTPS, then send one real code to your own phone. Problems with Melipayamak are shown at the top of the panel.
+5. Back up `backend/data/leads.sqlite`. Packing and uploading again never includes or replaces it.
 
-## Form steps and the backend
+## Backend
+| File | Purpose |
+|---|---|
+| `backend/public/api.php` | Receives the form steps |
+| `backend/public/panel.php` | Results panel at `/panel.php` |
+| `backend/src/` | Lead steps, Melipayamak, reports |
+| `backend/config.php` | Login, database path, Melipayamak, limits. Private |
+| `backend/landing.json` | Treatments, provinces and ages. Generated from `src/content.mjs` by every build |
+
 | Step | Visitor | Request | Lead `status` after it |
 |---|---|---|---|
-| 1 | Phone, optional treatment | `POST /api/leads` | `phone_submitted` |
-| 2 | SMS code (or resend) | `/api/leads/verify`, `/api/leads/resend` | `otp_verified` |
-| 3 | Name, province, age | `/api/leads/complete` | `completed` |
+| 1 | Phone, optional treatment | `POST /api.php` | `phone_submitted` |
+| 2 | SMS code (or resend) | `/api.php?step=verify`, `?step=resend` | `otp_verified` |
+| 3 | Name, province, age | `/api.php?step=complete` | `completed` |
 
-Each step is appended to `leads.jsonl` with its time before the form moves on, then sent to the CRM. All lines of one lead share `id`; the CRM should update by `id`.
-CRM body: `event` plus everything known so far (`id`, `status`, `phone`, `service`, `name`, `province`, `age`, `created_at`, `verified_at`, `completed_at`, UTM tags).
-Events: `phone_submitted`, `phone_resubmitted`, `otp_sent`, `otp_send_failed`, `otp_limited`, `otp_wrong`, `otp_verified`, `completed`, `number_changed` (wrong number; see `replaced_by`).
+Each step is saved before the form moves on. `leads` has one row per person with a column for each step's data; `events` has everything that happened, with times.
+A corrected number leaves the old lead as `number_changed`. The same number within 24 hours continues the same lead.
+Codes have 5 digits, last 5 minutes and allow 5 tries. A phone can get a new code every 60 seconds, 6 a day.
 
-`npm run export` writes one row per lead to `data/live/leads.csv` for Excel, including people who stopped halfway.
-
-Codes have 5 digits, last 5 minutes and allow 5 tries. A phone can get a new code every 60 seconds, 6 a day. The preview sends no SMS and shows the code in the form.
-Provinces and age ranges are in `src/content.mjs`.
+The panel filters by time, status, treatment, province, number or name. Excel and CSV exports use the same filters and add the remaining ad columns.
 
 ## Campaign links
 `?utm_source=instagram&utm_campaign=implant` picks the social tone and implant copy. `utm_source=google` picks the search tone.

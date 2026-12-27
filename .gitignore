@@ -1,0 +1,33 @@
+# Passwords and API keys
+.env
+.env.*
+!.env.example
+/backend/config.php
+
+# Leads: databases and exported files hold names and phone numbers
+/data/
+/backend/data/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+leads*.csv
+leads*.xlsx
+leads*.jsonl
+
+# Build output (dist/upload also contains config.php)
+/dist/
+
+# Installed packages
+node_modules/
+
+# Logs
+*.log
+error_log
+
+# This computer only
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
